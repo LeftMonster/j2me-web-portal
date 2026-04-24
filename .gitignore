@@ -1,0 +1,12 @@
+# Game JARs (configure via GAMES_DIR env var instead)
+emulator/web/jar/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# Editor
+.vscode/
+.idea/

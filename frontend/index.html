@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>J2ME 游戏站</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d0d14;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #13131f;
+      border-bottom: 2px solid #4f46e5;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .logo { font-size: 1.6em; color: #a78bfa; font-weight: 700; letter-spacing: -0.5px; }
+    .subtitle { color: #666; font-size: 0.82em; margin-top: 2px; }
+    .search-wrap { margin-left: auto; }
+    .search-wrap input {
+      background: #1e1e30;
+      border: 1px solid #333;
+      color: #e0e0e0;
+      padding: 9px 18px;
+      border-radius: 20px;
+      width: 280px;
+      font-size: 0.92em;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-wrap input:focus { border-color: #7c3aed; }
+
+    main { padding: 28px 32px; }
+
+    .stats {
+      color: #555;
+      font-size: 0.85em;
+      margin-bottom: 20px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      text-decoration: none;
+      background: #13131f;
+      border: 1px solid #1e1e30;
+      border-radius: 10px;
+      padding: 18px 12px 14px;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.18s, transform 0.18s, background 0.18s;
+      user-select: none;
+    }
+    .card:hover {
+      border-color: #7c3aed;
+      background: #18182a;
+      transform: translateY(-3px);
+    }
+    .card:active { transform: translateY(0); }
+    .card .icon { font-size: 2.2em; margin-bottom: 10px; }
+    .card .name {
+      font-size: 0.82em;
+      color: #bbb;
+      line-height: 1.45;
+      word-break: break-all;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: #444;
+      padding: 60px 0;
+      font-size: 1.1em;
+    }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin-top: 32px;
+      flex-wrap: wrap;
+    }
+    .pagination button {
+      background: #1e1e30;
+      border: 1px solid #333;
+      color: #ccc;
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.88em;
+      min-width: 36px;
+      transition: background 0.15s;
+    }
+    .pagination button:hover:not(:disabled) { background: #2a2a42; }
+    .pagination button.active { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+    .pagination button:disabled { opacity: 0.35; cursor: default; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="logo">📱 J2ME 游戏站</div>
+      <div class="subtitle">Nokia 功能机经典游戏</div>
+    </div>
+    <div class="search-wrap">
+      <input id="search" type="text" placeholder="搜索游戏名称…" autocomplete="off" spellcheck="false">
+    </div>
+  </header>
+
+  <main>
+    <div class="stats" id="stats"></div>
+    <div class="grid" id="grid"></div>
+    <div class="pagination" id="pagination"></div>
+  </main>
+
+  <script>
+    const PAGE_SIZE = 24;
+    let page = 1;
+    let query = '';
+
+    async function load() {
+      const url = `/api/games?page=${page}&size=${PAGE_SIZE}&q=${encodeURIComponent(query)}`;
+      const data = await fetch(url).then(r => r.json());
+
+      document.getElementById('stats').textContent =
+        query ? `搜索 "${query}" 找到 ${data.total} 款` : `共 ${data.total} 款游戏`;
+
+      const grid = document.getElementById('grid');
+      if (!data.games.length) {
+        grid.innerHTML = '<div class="empty">没有找到游戏</div>';
+      } else {
+        grid.innerHTML = data.games.map(g => `
+          <a class="card" href="/emulator/run.html?jar=${encodeURIComponent(g.jar)}&mobile=1" target="_blank">
+            <div class="icon">🎮</div>
+            <div class="name">${escHtml(g.name)}</div>
+          </a>
+        `).join('');
+      }
+
+      renderPagination(data.total);
+    }
+
+    function renderPagination(total) {
+      const totalPages = Math.ceil(total / PAGE_SIZE);
+      const el = document.getElementById('pagination');
+      if (totalPages <= 1) { el.innerHTML = ''; return; }
+
+      const btn = (label, p, cls = '') =>
+        `<button class="${cls}" ${p === null ? 'disabled' : `onclick="go(${p})"`}>${label}</button>`;
+
+      let html = btn('«', page > 1 ? page - 1 : null);
+
+      const lo = Math.max(1, page - 2), hi = Math.min(totalPages, page + 2);
+      if (lo > 1) html += btn('1', 1) + (lo > 2 ? btn('…', null) : '');
+      for (let i = lo; i <= hi; i++) html += btn(i, i, i === page ? 'active' : '');
+      if (hi < totalPages) html += (hi < totalPages - 1 ? btn('…', null) : '') + btn(totalPages, totalPages);
+
+      html += btn('»', page < totalPages ? page + 1 : null);
+      el.innerHTML = html;
+    }
+
+    function go(p) { page = p; load(); window.scrollTo(0, 0); }
+
+    function escHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    let debounce;
+    document.getElementById('search').addEventListener('input', e => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => { query = e.target.value.trim(); page = 1; load(); }, 300);
+    });
+
+    load();
+  </script>
+</body>
+</html>
